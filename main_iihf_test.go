@@ -1,6 +1,7 @@
 package main
 
 import (
+	"goalfeed/config"
 	"sync"
 	"testing"
 	"time"
@@ -10,7 +11,6 @@ import (
 	"goalfeed/services/leagues/iihf"
 	"goalfeed/targets/memoryStore"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -59,8 +59,8 @@ func TestLeagueNameToWatchConfigKey_IIHF(t *testing.T) {
 // and the game leaves monitoring when final.
 func TestIIHF_EndToEnd(t *testing.T) {
 	setupTest(t)
-	viper.Set("watch.iihf", []string{"CAN"})
-	defer viper.Set("watch.iihf", nil)
+	config.Set("watch.iihf", []string{"CAN"})
+	defer config.Set("watch.iihf", nil)
 
 	var mu sync.Mutex
 	var sent []models.Event
@@ -70,6 +70,7 @@ func TestIIHF_EndToEnd(t *testing.T) {
 	teamSensorPublisher = func(models.Game) {}
 	endOfGamePublisher = func(models.Game) {}
 	defer func() {
+		waitBackground(t)
 		eventSender, customEventSender, teamSensorPublisher, endOfGamePublisher = oldSender, oldCustom, oldPub, oldEnd
 	}()
 
