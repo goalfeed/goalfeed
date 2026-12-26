@@ -153,12 +153,15 @@ func parseGameCode(code string) (tournamentID, number int, err error) {
 
 // mapStatus maps the feed status to a GoalFeed status. ok is false for a
 // status GoalFeed does not know; callers then keep what they had.
+// The live statuses come from iihf.IsLiveStatus, which the client also uses
+// to refresh a live game's document every 3 to 5 s.
 func mapStatus(status string) (models.GameStatus, bool) {
+	if iihf.IsLiveStatus(status) {
+		return models.StatusActive, true
+	}
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "scheduled", "pregame", "upcoming":
 		return models.StatusUpcoming, true
-	case "inplay", "in_play", "live":
-		return models.StatusActive, true
 	case "completed", "final", "finished":
 		return models.StatusEnded, true
 	default:
