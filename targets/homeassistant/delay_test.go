@@ -11,22 +11,22 @@ import (
 	"testing"
 	"time"
 
+	"goalfeed/config"
 	"goalfeed/models"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func withBroadcastDelay(t *testing.T, secs float64) {
 	t.Helper()
-	viper.Set(broadcastDelayKey, secs)
+	config.Set(broadcastDelayKey, secs)
 	t.Cleanup(func() {
 		// Let every send this test queued finish before touching config:
 		// a send still in flight reads the HA URL and token, and resetting
 		// viper under it is a data race (go test -race).
 		drainQueue(t, haDelayQueue)
-		viper.Set(broadcastDelayKey, 0)
+		config.Set(broadcastDelayKey, 0)
 	})
 }
 
@@ -45,13 +45,13 @@ func drainQueue(t *testing.T, q *delayQueue) {
 func TestBroadcastDelay_ParsingAndCap(t *testing.T) {
 	withBroadcastDelay(t, 0)
 	assert.Equal(t, time.Duration(0), broadcastDelay())
-	viper.Set(broadcastDelayKey, -5)
+	config.Set(broadcastDelayKey, -5)
 	assert.Equal(t, time.Duration(0), broadcastDelay())
-	viper.Set(broadcastDelayKey, 2.5)
+	config.Set(broadcastDelayKey, 2.5)
 	assert.Equal(t, 2500*time.Millisecond, broadcastDelay())
-	viper.Set(broadcastDelayKey, "30")
+	config.Set(broadcastDelayKey, "30")
 	assert.Equal(t, 30*time.Second, broadcastDelay(), "env vars arrive as strings")
-	viper.Set(broadcastDelayKey, 99999)
+	config.Set(broadcastDelayKey, 99999)
 	assert.Equal(t, maxBroadcastDelay, broadcastDelay())
 }
 
@@ -174,11 +174,11 @@ func TestDelayedSend_ResolvesAndGuardsURLAtSendTime(t *testing.T) {
 	srv1, srv2 := mk(first), mk(second)
 	unsetEnv(t, "SUPERVISOR_API")
 	unsetEnv(t, "SUPERVISOR_TOKEN")
-	viper.Set("home_assistant.access_token", "super-secret-token")
-	viper.Set("home_assistant.allow_remote_url", false)
+	config.Set("home_assistant.access_token", "super-secret-token")
+	config.Set("home_assistant.allow_remote_url", false)
 	t.Cleanup(func() {
-		viper.Set("home_assistant.url", "")
-		viper.Set("home_assistant.access_token", "")
+		config.Set("home_assistant.url", "")
+		config.Set("home_assistant.access_token", "")
 	})
 	debounceAfter = 0
 	entityCache = map[string]entityCacheEntry{}
@@ -187,10 +187,10 @@ func TestDelayedSend_ResolvesAndGuardsURLAtSendTime(t *testing.T) {
 	useQueue(t, q)
 	withBroadcastDelay(t, 30)
 
-	viper.Set("home_assistant.url", srv1.URL)
+	config.Set("home_assistant.url", srv1.URL)
 	publishEntity("sensor", "goalfeed_nhl_wpg_team_hits", "", 3, nil)
 	waitSleeping(t, sleeping)
-	viper.Set("home_assistant.url", srv2.URL)
+	config.Set("home_assistant.url", srv2.URL)
 	step <- struct{}{}
 
 	select {
@@ -212,7 +212,7 @@ func TestDelayedSend_ResolvesAndGuardsURLAtSendTime(t *testing.T) {
 	haResolver = fakeDNS(t, map[string]net.IP{"ha": net.ParseIP("127.0.0.1")})
 	publishEntity("sensor", "goalfeed_nhl_wpg_team_hits", "", 4, nil)
 	waitSleeping(t, sleeping)
-	viper.Set("home_assistant.url", "http://ha.attacker.example:"+port1)
+	config.Set("home_assistant.url", "http://ha.attacker.example:"+port1)
 	step <- struct{}{}
 	drainQueue(t, q)
 	haResolver = oldResolver
@@ -291,7 +291,7 @@ func TestDispatchToHA_DelayDroppedToZeroDoesNotOvertake(t *testing.T) {
 	dispatchToHA("sensor.score", add(1))
 	waitSleeping(t, sleeping)
 
-	viper.Set(broadcastDelayKey, 0)
+	config.Set(broadcastDelayKey, 0)
 	dispatchToHA("sensor.score", add(2))
 	mu.Lock()
 	assert.Empty(t, got, "send 1 is still pending, so send 2 queues behind it")
@@ -336,7 +336,7 @@ func TestPublishEntity_DelayDroppedToZeroDoesNotOvertake(t *testing.T) {
 
 	publishEntity("sensor", "goalfeed_nhl_wpg_team_current_score", "", 1, nil)
 	waitSleeping(t, sleeping)
-	viper.Set(broadcastDelayKey, 0)
+	config.Set(broadcastDelayKey, 0)
 	publishEntity("sensor", "goalfeed_nhl_wpg_team_current_score", "", 2, nil)
 
 	mu.Lock()

@@ -73,14 +73,17 @@ type TickerConfig struct {
 
 // TickerManager handles the complex logic of managing multiple tickers
 type TickerManager struct {
-	mu      sync.Mutex
-	tickers []TickerConfig
-	wg      sync.WaitGroup
+	mu       sync.Mutex
+	tickers  []TickerConfig
+	wg       sync.WaitGroup
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 // NewTickerManager creates a new TickerManager instance
 func NewTickerManager() *TickerManager {
 	return &TickerManager{
+		stop: make(chan struct{}),
 		tickers: []TickerConfig{
 			{1 * time.Minute, checkLeaguesForActiveGames},
 			{1 * time.Second, watchActiveGames},
@@ -113,8 +116,13 @@ func (tm *TickerManager) StartTicker(config TickerConfig) {
 		defer tm.wg.Done()
 		ticker := time.NewTicker(duration)
 		defer ticker.Stop()
-		for range ticker.C {
-			go task()
+		for {
+			select {
+			case <-tm.stop:
+				return
+			case <-ticker.C:
+				goBackground(task)
+			}
 		}
 	}(config.Duration, config.Task)
 }
@@ -134,6 +142,12 @@ func (tm *TickerManager) StartAllTickers() {
 // WaitForCompletion waits for all tickers to complete
 func (tm *TickerManager) WaitForCompletion() {
 	tm.wg.Wait()
+}
+
+// Stop stops every ticker started by this manager (tests; production never
+// stops them). Tasks already running are not interrupted.
+func (tm *TickerManager) Stop() {
+	tm.stopOnce.Do(func() { close(tm.stop) })
 }
 
 func init() {
@@ -166,7 +180,10 @@ func main() {
 }
 
 func runTickers() {
-	tm := NewTickerManager()
+	runTickersWith(NewTickerManager())
+}
+
+func runTickersWith(tm *TickerManager) {
 	tm.StartAllTickers()
 	tm.WaitForCompletion()
 }
@@ -209,7 +226,7 @@ func initialize() {
 func checkLeaguesForActiveGames() {
 	logger.Info("Updating Active Games")
 	for _, service := range leagueServices {
-		go checkForNewActiveGames(service)
+		goBackground(func() { checkForNewActiveGames(service) })
 	}
 }
 
@@ -245,7 +262,7 @@ func gameIsMonitored(game models.Game) bool {
 
 func watchActiveGames() {
 	for _, gameKey := range memoryStore.GetActiveGameKeys() {
-		go checkGame(gameKey)
+		goBackground(func() { checkGame(gameKey) })
 	}
 }
 
@@ -270,7 +287,7 @@ func checkGame(gameKey string) {
 	updatedGame.CurrentState = gameUpdate.NewState
 	eventChan := make(chan []models.Event)
 	go service.GetEvents(gameUpdate, eventChan)
-	go fireGoalEvents(eventChan, updatedGame)
+	goBackground(func() { fireGoalEvents(eventChan, updatedGame) })
 
 	if gameUpdate.NewState.Period != gameUpdate.OldState.Period {
 		logger.Info(fmt.Sprintf("Period change detected for %s game %s: %d -> %d", service.GetLeagueName(), game.GameCode, gameUpdate.OldState.Period, gameUpdate.NewState.Period))
@@ -321,13 +338,15 @@ func fireGoalEvents(events chan []models.Event, game models.Game) {
 		seen[event.TeamCode]++
 		if teamIsMonitoredByLeague(event.TeamCode, leagueServices[int(game.LeagueId)].GetLeagueName()) {
 			// Send enhanced event to Home Assistant
-			go eventSender(event)
+			send := eventSender
+			goBackground(func() { send(event) })
 			if game.LeagueId == models.LeagueIdNHL {
 				newScore := teamScore(game.CurrentState, event.TeamCode)
-				go customEventSender(goalfeedGoalEventType, goalfeedGoalEventData(event, game, newScore-perTeam[event.TeamCode]+1+nth))
+				sendCustom, data := customEventSender, goalfeedGoalEventData(event, game, newScore-perTeam[event.TeamCode]+1+nth)
+				goBackground(func() { sendCustom(goalfeedGoalEventType, data) })
 			}
 			// Append to app log
-			go applog.AppendEvent(event)
+			goBackground(func() { applog.AppendEvent(event) })
 			// Broadcast event to web clients
 			webApi.BroadcastEvent(event)
 		}
@@ -436,7 +455,7 @@ func sendTestGoal() {
 		return
 	}
 	logger.Info("Sending test goal")
-	go eventSender(models.Event{
+	event := models.Event{
 		TeamCode:     "TEST",
 		TeamName:     "TEST",
 		TeamHash:     "TESTTEST",
@@ -445,7 +464,9 @@ func sendTestGoal() {
 		OpponentCode: "TEST",
 		OpponentName: "TEST",
 		OpponentHash: "TESTTEST",
-	})
+	}
+	send := eventSender
+	goBackground(func() { send(event) })
 }
 
 func publishSchedules() {

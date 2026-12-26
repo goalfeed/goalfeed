@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/spf13/viper"
+	"goalfeed/config"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -29,8 +30,8 @@ func TestFetchFastcastHost(t *testing.T) {
 
 func TestStartNFLFastcast_Disabled(t *testing.T) {
 	// Test when fastcast is disabled
-	viper.Set("nfl.fastcast.enabled", false)
-	defer viper.Set("nfl.fastcast.enabled", true)
+	config.Set("nfl.fastcast.enabled", false)
+	defer config.Set("nfl.fastcast.enabled", true)
 
 	// This should return immediately without starting goroutine
 	StartNFLFastcast()

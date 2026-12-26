@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"goalfeed/config"
 	"goalfeed/models"
 	"goalfeed/targets/notify"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -259,8 +259,8 @@ func TestGetLogFilePath_WithConfig(t *testing.T) {
 	fileOnce = sync.Once{}
 
 	// Set config path
-	viper.Set("app_log.path", "/tmp/test.log")
-	defer viper.Reset()
+	config.Set("app_log.path", "/tmp/test.log")
+	defer config.Reset()
 
 	path := getLogFilePath()
 	assert.Equal(t, "/tmp/test.log", path)

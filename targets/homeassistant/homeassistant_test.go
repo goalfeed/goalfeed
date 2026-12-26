@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"goalfeed/config"
 	"goalfeed/models"
 	"goalfeed/targets/applog"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -249,12 +249,12 @@ func TestSendEvent_AlwaysPostsToGoalEndpoint(t *testing.T) {
 func TestHomeAssistantTarget_RefusesToSendTokenToUnvalidatedURL(t *testing.T) {
 	os.Unsetenv("SUPERVISOR_API")
 	os.Unsetenv("SUPERVISOR_TOKEN")
-	viper.Set("home_assistant.url", "http://192.0.2.1")
-	viper.Set("home_assistant.access_token", "super-secret-token")
-	viper.Set("home_assistant.allow_remote_url", false)
+	config.Set("home_assistant.url", "http://192.0.2.1")
+	config.Set("home_assistant.access_token", "super-secret-token")
+	config.Set("home_assistant.allow_remote_url", false)
 	defer func() {
-		viper.Set("home_assistant.url", "")
-		viper.Set("home_assistant.access_token", "")
+		config.Set("home_assistant.url", "")
+		config.Set("home_assistant.access_token", "")
 	}()
 
 	logPath := filepath.Join(t.TempDir(), "app.log.jsonl")

@@ -2,14 +2,13 @@ package main
 
 import (
 	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 
+	"goalfeed/config"
 	"goalfeed/models"
 	"goalfeed/services/leagues"
 	"goalfeed/targets/memoryStore"
@@ -49,8 +48,38 @@ func (m *MockLeagueService) GetEvents(update models.GameUpdate, ch chan []models
 }
 
 // Test Helpers
+
+// waitBackground waits for every goroutine started through goBackground
+// (game checks, event sends, ticker tasks) to finish, so a test does not
+// reset shared state (config, leagueServices, hooks) under them.
+func waitBackground(t *testing.T) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		background.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("background goroutines did not finish within 30s")
+	}
+}
+
+// stopTickers stops tm's tickers when the test ends and waits for any task
+// they already started.
+func stopTickers(t *testing.T, tm *TickerManager) {
+	t.Cleanup(func() {
+		tm.Stop()
+		tm.WaitForCompletion()
+		waitBackground(t)
+	})
+}
+
 func setupTest(t *testing.T) {
-	viper.Reset()
+	waitBackground(t)
+	t.Cleanup(func() { waitBackground(t) })
+	config.Reset()
 	memoryStore.SetActiveGameKeys([]string{})
 
 	// Initialize league services with mock services for testing
@@ -82,11 +111,11 @@ func createTestGame(leagueId models.League, homeTeam, awayTeam string) models.Ga
 // Test teamIsMonitoredByLeague function
 func TestTeamIsMonitoredByLeague(t *testing.T) {
 	// Reset viper before each test
-	defer viper.Reset()
+	defer config.Reset()
 
 	// Test with command-line arguments
-	viper.Set("watch.nhl", []string{"WPG"})
-	viper.Set("watch.mlb", []string{"TOR"})
+	config.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.mlb", []string{"TOR"})
 	assert.True(t, teamIsMonitoredByLeague("WPG", "nhl"), "Expected WPG to be monitored for NHL based on command-line arguments")
 
 	// Test with different cases
@@ -94,9 +123,8 @@ func TestTeamIsMonitoredByLeague(t *testing.T) {
 	assert.True(t, teamIsMonitoredByLeague("WpG", "nhl"), "Expected WpG (in mixed case) to be monitored for NHL")
 
 	// Test with configuration
-	viper.SetConfigName("config.example")
-	viper.AddConfigPath(".")
-	err := viper.ReadInConfig()
+	config.SetConfigNameAndPath("config.example", ".")
+	err := config.ReadInConfig()
 	if err != nil {
 		t.Fatalf("Error reading config: %v", err)
 	}
@@ -107,15 +135,14 @@ func TestTeamIsMonitoredByLeague(t *testing.T) {
 	// Test with environment variables
 	os.Setenv("WATCH_NHL", "WPG")
 	os.Setenv("WATCH_MLB", "TOR")
-	viper.AutomaticEnv()
-	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	config.EnableEnv()
 	assert.True(t, teamIsMonitoredByLeague("TOR", "mlb"), "Expected TOR to be monitored for MLB based on environment variable")
 	assert.True(t, teamIsMonitoredByLeague("WPG", "nhl"), "Expected WPG to be monitored for NHL based on environment variable")
 	assert.False(t, teamIsMonitoredByLeague("TOR", "nhl"), "Expected TOR to NOT be monitored for NHL based on environment variable")
 
 	// Test with wildcard "*"
-	viper.Reset()
-	viper.Set("watch.nhl", []string{"*"})
+	config.Reset()
+	config.Set("watch.nhl", []string{"*"})
 	assert.True(t, teamIsMonitoredByLeague("ANY", "nhl"), "Expected any team to be monitored when wildcard is used")
 	assert.True(t, teamIsMonitoredByLeague("TOR", "nhl"), "Expected TOR to be monitored when wildcard is used")
 	assert.True(t, teamIsMonitoredByLeague("WPG", "nhl"), "Expected WPG to be monitored when wildcard is used")
@@ -148,11 +175,10 @@ func TestSendTestGoal_Enabled(t *testing.T) {
 	setupTest(t)
 
 	// Test with test-goals enabled
-	viper.Set("test-goals", true)
+	config.Set("test-goals", true)
 	assert.NotPanics(t, func() {
 		sendTestGoal()
-		// Give the goroutine time to execute
-		time.Sleep(10 * time.Millisecond)
+		waitBackground(t)
 	})
 }
 
@@ -222,11 +248,19 @@ func TestRunTickers(t *testing.T) {
 
 	// Test that runTickers runs without error
 	// Note: This test will run for a short time due to tickers
+	tm := NewTickerManager()
+	done := make(chan struct{})
 	assert.NotPanics(t, func() {
-		go runTickers()
+		go func() {
+			runTickersWith(tm)
+			close(done)
+		}()
 		// Let it run for a short time
 		time.Sleep(100 * time.Millisecond)
 	})
+	tm.Stop()
+	<-done
+
 }
 
 func TestCheckGame_GameNotFound(t *testing.T) {
@@ -423,8 +457,8 @@ func TestPublishSchedulesWithTeams(t *testing.T) {
 	setupTest(t)
 
 	// Set up teams to watch
-	viper.Set("watch.nhl", []string{"WPG"})
-	viper.Set("watch.mlb", []string{"TOR"})
+	config.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.mlb", []string{"TOR"})
 
 	// Test that publishSchedules runs without error
 	assert.NotPanics(t, func() {
@@ -470,7 +504,7 @@ func TestFireGoalEvents_TeamNotMonitored(t *testing.T) {
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
 
 	// Set up teams to watch (excluding WPG)
-	viper.Set("watch.nhl", []string{"TOR"})
+	config.Set("watch.nhl", []string{"TOR"})
 
 	// Create a channel for events
 	events := make(chan []models.Event, 1)
@@ -504,7 +538,7 @@ func TestFireGoalEvents_AllTeamsMonitored(t *testing.T) {
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
 
 	// Set up to watch all teams
-	viper.Set("watch.nhl", []string{"*"})
+	config.Set("watch.nhl", []string{"*"})
 
 	// Create a channel for events
 	events := make(chan []models.Event, 1)
@@ -538,7 +572,7 @@ func TestFireGoalEvents_MultipleEvents(t *testing.T) {
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
 
 	// Set up teams to watch
-	viper.Set("watch.nhl", []string{"WPG", "TOR"})
+	config.Set("watch.nhl", []string{"WPG", "TOR"})
 
 	// Create a channel for events
 	events := make(chan []models.Event, 1)
@@ -578,7 +612,7 @@ func TestFireGoalEvents_EmptyEvents(t *testing.T) {
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
 
 	// Set up teams to watch
-	viper.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.nhl", []string{"WPG"})
 
 	// Create a channel for events
 	events := make(chan []models.Event, 1)
@@ -602,22 +636,22 @@ func TestTeamIsMonitoredByLeague2(t *testing.T) {
 	setupTest(t)
 
 	// Test with specific team
-	viper.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.nhl", []string{"WPG"})
 	assert.True(t, teamIsMonitoredByLeague("WPG", "NHL"))
 	assert.False(t, teamIsMonitoredByLeague("TOR", "NHL"))
 
 	// Test with all teams wildcard
-	viper.Set("watch.nhl", []string{"*"})
+	config.Set("watch.nhl", []string{"*"})
 	assert.True(t, teamIsMonitoredByLeague("WPG", "NHL"))
 	assert.True(t, teamIsMonitoredByLeague("TOR", "NHL"))
 
 	// Test case insensitive
-	viper.Set("watch.nhl", []string{"wpg"})
+	config.Set("watch.nhl", []string{"wpg"})
 	assert.True(t, teamIsMonitoredByLeague("WPG", "NHL"))
 	assert.True(t, teamIsMonitoredByLeague("wpg", "NHL"))
 
 	// Test with empty watch list
-	viper.Set("watch.nhl", []string{})
+	config.Set("watch.nhl", []string{})
 	assert.False(t, teamIsMonitoredByLeague("WPG", "NHL"))
 }
 
@@ -634,8 +668,8 @@ func TestLeagueNameToWatchConfigKey_OlympicHockey(t *testing.T) {
 
 func TestTeamIsMonitoredByLeague_OlympicHockey(t *testing.T) {
 	setupTest(t)
-	viper.Set("watch.olympic_men", []string{"CAN", "USA"})
-	viper.Set("watch.olympic_women", []string{"CAN"})
+	config.Set("watch.olympic_men", []string{"CAN", "USA"})
+	config.Set("watch.olympic_women", []string{"CAN"})
 	assert.True(t, teamIsMonitoredByLeague("CAN", "Olympic Men's Hockey"))
 	assert.True(t, teamIsMonitoredByLeague("USA", "Olympic Men's Hockey"))
 	assert.False(t, teamIsMonitoredByLeague("SWE", "Olympic Men's Hockey"))
@@ -655,7 +689,7 @@ func TestCheckForNewActiveGames_TeamsMonitored(t *testing.T) {
 	}
 
 	// Set up teams to watch
-	viper.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.nhl", []string{"WPG"})
 
 	// Test that checkForNewActiveGames runs without error
 	assert.NotPanics(t, func() {
@@ -675,7 +709,7 @@ func TestCheckForNewActiveGames_TeamsNotMonitored(t *testing.T) {
 	}
 
 	// Set up teams to watch (different teams)
-	viper.Set("watch.nhl", []string{"BOS"})
+	config.Set("watch.nhl", []string{"BOS"})
 
 	// Test that checkForNewActiveGames runs without error
 	assert.NotPanics(t, func() {
@@ -695,7 +729,7 @@ func TestCheckForNewActiveGames_GameAlreadyMonitored(t *testing.T) {
 	}
 
 	// Set up teams to watch
-	viper.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.nhl", []string{"WPG"})
 
 	// Add the game to active games first
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
@@ -738,6 +772,7 @@ func TestTickerManager_AddTicker(t *testing.T) {
 
 func TestTickerManager_StartTicker(t *testing.T) {
 	tm := NewTickerManager()
+	stopTickers(t, tm)
 
 	// Create a test ticker with a very short duration
 	testTask := func() {}
@@ -754,6 +789,7 @@ func TestTickerManager_StartTicker(t *testing.T) {
 
 func TestTickerManager_StartAllTickers(t *testing.T) {
 	tm := NewTickerManager()
+	stopTickers(t, tm)
 
 	// This test verifies the function doesn't panic
 	assert.NotPanics(t, func() {
@@ -763,11 +799,16 @@ func TestTickerManager_StartAllTickers(t *testing.T) {
 
 func TestTickerManager_WaitForCompletion(t *testing.T) {
 	tm := NewTickerManager()
+	stopTickers(t, tm)
 
-	// Add a ticker that will complete quickly
-	done := make(chan bool)
+	// Add a ticker that will complete quickly. The send must not block:
+	// nothing reads done, and every tick starts another task.
+	done := make(chan bool, 1)
 	tm.AddTicker(10*time.Millisecond, func() {
-		done <- true
+		select {
+		case done <- true:
+		default:
+		}
 	})
 	tm.StartAllTickers()
 
@@ -925,7 +966,10 @@ func TestCheckGame_PublishesTeamSensorsEveryPoll(t *testing.T) {
 	oldPub, oldEnd := teamSensorPublisher, endOfGamePublisher
 	teamSensorPublisher = func(g models.Game) { published = append(published, g) }
 	endOfGamePublisher = func(g models.Game) { ended = append(ended, g) }
-	defer func() { teamSensorPublisher, endOfGamePublisher = oldPub, oldEnd }()
+	defer func() {
+		waitBackground(t)
+		teamSensorPublisher, endOfGamePublisher = oldPub, oldEnd
+	}()
 
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
 	game.CurrentState.Status = models.StatusActive
@@ -946,7 +990,10 @@ func TestCheckGame_PublishesEndOfGameResetWhenFinal(t *testing.T) {
 	oldPub, oldEnd := teamSensorPublisher, endOfGamePublisher
 	teamSensorPublisher = func(models.Game) { order = append(order, "sensors") }
 	endOfGamePublisher = func(models.Game) { order = append(order, "reset") }
-	defer func() { teamSensorPublisher, endOfGamePublisher = oldPub, oldEnd }()
+	defer func() {
+		waitBackground(t)
+		teamSensorPublisher, endOfGamePublisher = oldPub, oldEnd
+	}()
 
 	game := createTestGame(models.LeagueIdNHL, "WPG", "TOR")
 	game.CurrentState.Status = models.StatusEnded
@@ -960,7 +1007,7 @@ func TestCheckGame_PublishesEndOfGameResetWhenFinal(t *testing.T) {
 
 func TestFireGoalEvents_GoalfeedGoalMatchesEachScorer(t *testing.T) {
 	setupTest(t)
-	viper.Set("watch.nhl", []string{"WPG"})
+	config.Set("watch.nhl", []string{"WPG"})
 	leagueServices[int(models.LeagueIdNHL)] = &MockLeagueService{leagueName: "NHL"}
 
 	type sent struct {
@@ -971,7 +1018,10 @@ func TestFireGoalEvents_GoalfeedGoalMatchesEachScorer(t *testing.T) {
 	oldEv, oldCustom := eventSender, customEventSender
 	eventSender = func(models.Event) {}
 	customEventSender = func(kind string, data map[string]interface{}) { got <- sent{kind, data} }
-	defer func() { eventSender, customEventSender = oldEv, oldCustom }()
+	defer func() {
+		waitBackground(t)
+		eventSender, customEventSender = oldEv, oldCustom
+	}()
 
 	// WPG went 1 -> 3 in one poll; the summary lists both goals, and NJD's
 	// 1-0 opener before them.
@@ -1014,17 +1064,20 @@ func TestGoalfeedGoalEventData_SummaryNotCaughtUp(t *testing.T) {
 
 func TestFireGoalEvents_GoalfeedGoalIsNHLOnly(t *testing.T) {
 	setupTest(t)
-	viper.Set("watch.mlb", []string{"TOR"})
+	config.Set("watch.mlb", []string{"TOR"})
 	leagueServices[int(models.LeagueIdMLB)] = &MockLeagueService{leagueName: "MLB"}
 	custom := 0
 	oldEv, oldCustom := eventSender, customEventSender
 	eventSender = func(models.Event) {}
 	customEventSender = func(string, map[string]interface{}) { custom++ }
-	defer func() { eventSender, customEventSender = oldEv, oldCustom }()
+	defer func() {
+		waitBackground(t)
+		eventSender, customEventSender = oldEv, oldCustom
+	}()
 
 	events := make(chan []models.Event, 1)
 	events <- []models.Event{{TeamCode: "TOR", LeagueName: "MLB"}}
 	fireGoalEvents(events, createTestGame(models.LeagueIdMLB, "TOR", "NYY"))
-	time.Sleep(20 * time.Millisecond)
+	waitBackground(t)
 	assert.Equal(t, 0, custom)
 }

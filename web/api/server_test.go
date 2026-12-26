@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/spf13/viper"
 
+	"goalfeed/config"
 	"goalfeed/models"
 	"goalfeed/targets/applog"
 	"goalfeed/targets/memoryStore"
@@ -116,10 +116,10 @@ func setupTestData(t *testing.T) {
 }
 
 func TestGetLeagues_OK(t *testing.T) {
-	viper.Set("watch.nhl", []string{"BUF"})
-	viper.Set("watch.mlb", []string{"TOR"})
-	viper.Set("watch.cfl", []string{"*"})
-	viper.Set("watch.nfl", []string{"BUF"})
+	config.Set("watch.nhl", []string{"BUF"})
+	config.Set("watch.mlb", []string{"TOR"})
+	config.Set("watch.cfl", []string{"*"})
+	config.Set("watch.nfl", []string{"BUF"})
 
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -190,7 +190,7 @@ func TestUpdateLeagueConfig_WritesConfig(t *testing.T) {
 	// Use a temp config file to avoid writing repo config
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "config.yaml")
-	viper.SetConfigFile(cfg)
+	config.SetConfigFile(cfg)
 	// Seed monitored teams
 	body := `{ "leagueId": 6, "teams": ["BUF","MIA"] }`
 	r := setupRouter()
@@ -233,7 +233,8 @@ func TestEventsAndLogsEndpoints_WithTempApplog(t *testing.T) {
 	// Point applog to a temp file via viper key app_log.path
 	logDir := t.TempDir()
 	logPath := filepath.Join(logDir, "applog.jsonl")
-	viper.Set("app_log.path", logPath)
+	applog.SetLogFilePathForTest(logPath)
+	config.Set("app_log.path", logPath)
 	// Append a couple events
 	ev1 := models.Event{LeagueId: models.LeagueIdNFL, TeamCode: "UNIT", GameCode: "UT1", Timestamp: time.Now(), LeagueName: "NFL"}
 	applog.AppendEvent(ev1)
@@ -317,8 +318,8 @@ func TestHomeAssistantStatus_Unset(t *testing.T) {
 	// Ensure no env or config values
 	os.Unsetenv("SUPERVISOR_API")
 	os.Unsetenv("SUPERVISOR_TOKEN")
-	viper.Set("home_assistant.url", "")
-	viper.Set("home_assistant.access_token", "")
+	config.Set("home_assistant.url", "")
+	config.Set("home_assistant.access_token", "")
 
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -375,9 +376,9 @@ func TestHomeAssistantConfig_GET_SET(t *testing.T) {
 	// Use temp config
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "config.yaml")
-	viper.SetConfigFile(cfg)
-	viper.Set("web.allow_config_writes", true)
-	defer viper.Set("web.allow_config_writes", false)
+	config.SetConfigFile(cfg)
+	config.Set("web.allow_config_writes", true)
+	defer config.Set("web.allow_config_writes", false)
 	// GET initially
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -409,8 +410,8 @@ func TestHomeAssistantConfig_GET_SET(t *testing.T) {
 func TestSetHomeAssistantConfig_DoesNotPersistWhenConfigWritesDisabled(t *testing.T) {
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "config.yaml")
-	viper.SetConfigFile(cfg)
-	viper.Set("web.allow_config_writes", false)
+	config.SetConfigFile(cfg)
+	config.Set("web.allow_config_writes", false)
 
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -425,7 +426,7 @@ func TestSetHomeAssistantConfig_DoesNotPersistWhenConfigWritesDisabled(t *testin
 		t.Fatalf("expected config file NOT to be written when web.allow_config_writes is false, but it exists")
 	}
 	// The in-memory value should still reflect the update for this session.
-	if got := viper.GetString("home_assistant.url"); got != "http://localhost:8123" {
+	if got := config.GetString("home_assistant.url"); got != "http://localhost:8123" {
 		t.Fatalf("expected in-memory config to be updated for this session, got %q", got)
 	}
 }
@@ -438,9 +439,9 @@ func TestSetHomeAssistantConfig_DoesNotPersistWhenConfigWritesDisabled(t *testin
 func TestSetHomeAssistantConfig_RejectsExternalURL(t *testing.T) {
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "config.yaml")
-	viper.SetConfigFile(cfg)
-	viper.Set("home_assistant.url", "")
-	viper.Set("home_assistant.allow_remote_url", false)
+	config.SetConfigFile(cfg)
+	config.Set("home_assistant.url", "")
+	config.Set("home_assistant.allow_remote_url", false)
 
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -451,7 +452,7 @@ func TestSetHomeAssistantConfig_RejectsExternalURL(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for external url, got %d", w.Code)
 	}
-	if got := viper.GetString("home_assistant.url"); got != "" {
+	if got := config.GetString("home_assistant.url"); got != "" {
 		t.Fatalf("expected home_assistant.url to remain unset after a rejected request, got %q", got)
 	}
 	if _, err := os.Stat(cfg); err == nil {
@@ -464,9 +465,9 @@ func TestSetHomeAssistantConfig_RejectsExternalURL(t *testing.T) {
 func TestSetHomeAssistantConfig_RejectsNonHTTPScheme(t *testing.T) {
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "config.yaml")
-	viper.SetConfigFile(cfg)
-	viper.Set("home_assistant.allow_remote_url", true)
-	defer viper.Set("home_assistant.allow_remote_url", false)
+	config.SetConfigFile(cfg)
+	config.Set("home_assistant.allow_remote_url", true)
+	defer config.Set("home_assistant.allow_remote_url", false)
 
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -503,11 +504,11 @@ func TestRefreshAndClear_OK(t *testing.T) {
 
 func TestGetUpcoming_EmptyMonitoredLists(t *testing.T) {
 	// Ensure all monitored lists are empty so handler short-circuits to empty result
-	viper.Set("watch.nhl", []string{})
-	viper.Set("watch.mlb", []string{})
-	viper.Set("watch.cfl", []string{})
-	viper.Set("watch.iihf", []string{})
-	viper.Set("watch.nfl", []string{})
+	config.Set("watch.nhl", []string{})
+	config.Set("watch.mlb", []string{})
+	config.Set("watch.cfl", []string{})
+	config.Set("watch.iihf", []string{})
+	config.Set("watch.nfl", []string{})
 
 	r := setupRouter()
 	w := httptest.NewRecorder()
@@ -549,7 +550,7 @@ func TestGetTeams_NHL_OK(t *testing.T) {
 }
 
 func TestGetTeams_CFL_MonitoredOnly(t *testing.T) {
-	viper.Set("watch.cfl", []string{"WPG", "BC"})
+	config.Set("watch.cfl", []string{"WPG", "BC"})
 	r := setupRouter()
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/api/teams?leagueId=5", nil)
@@ -660,7 +661,7 @@ func TestGetEvents_DeliveryMapping(t *testing.T) {
 	logDir := t.TempDir()
 	logPath := filepath.Join(logDir, "applog.jsonl")
 	applog.SetLogFilePathForTest(logPath)
-	viper.Set("app_log.path", logPath)
+	config.Set("app_log.path", logPath)
 	// Append event with delivery fields via Append to capture fields
 	success := true
 	ev := models.Event{LeagueId: int(models.LeagueIdNFL), LeagueName: "NFL", TeamCode: "BUF", GameCode: "E1"}
@@ -694,7 +695,7 @@ func TestGetLogs_SinceFilter(t *testing.T) {
 	logDir := t.TempDir()
 	logPath := filepath.Join(logDir, "applog.jsonl")
 	applog.SetLogFilePathForTest(logPath)
-	viper.Set("app_log.path", logPath)
+	config.Set("app_log.path", logPath)
 	// Append an old and a new log line separated by more than a second to avoid RFC3339 truncation issues
 	applog.AppendLogLine(models.AppLogLevelInfo, "old", "test", nil)
 	time.Sleep(1100 * time.Millisecond)

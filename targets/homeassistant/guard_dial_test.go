@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"goalfeed/config"
 	"goalfeed/models"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/dns/dnsmessage"
@@ -73,13 +73,13 @@ func withHAConfig(t *testing.T, url string, allowRemote bool) {
 	t.Helper()
 	unsetEnv(t, "SUPERVISOR_API")
 	unsetEnv(t, "SUPERVISOR_TOKEN")
-	viper.Set("home_assistant.url", url)
-	viper.Set("home_assistant.access_token", "super-secret-token")
-	viper.Set("home_assistant.allow_remote_url", allowRemote)
+	config.Set("home_assistant.url", url)
+	config.Set("home_assistant.access_token", "super-secret-token")
+	config.Set("home_assistant.allow_remote_url", allowRemote)
 	t.Cleanup(func() {
-		viper.Set("home_assistant.url", "")
-		viper.Set("home_assistant.access_token", "")
-		viper.Set("home_assistant.allow_remote_url", false)
+		config.Set("home_assistant.url", "")
+		config.Set("home_assistant.access_token", "")
+		config.Set("home_assistant.allow_remote_url", false)
 	})
 }
 
@@ -150,9 +150,9 @@ func TestHAClient_GuardedTransportIgnoresProxy(t *testing.T) {
 func TestHAClient_AllowRemoteSkipsDialCheck(t *testing.T) {
 	withHAConfig(t, "http://example.invalid", true)
 	assert.Same(t, haHTTPClient(0).Transport, haHTTPClient(time.Second).Transport, "transports are shared, not per request")
-	viper.Set("home_assistant.allow_remote_url", false)
+	config.Set("home_assistant.allow_remote_url", false)
 	guarded := haHTTPClient(0).Transport
-	viper.Set("home_assistant.allow_remote_url", true)
+	config.Set("home_assistant.allow_remote_url", true)
 	assert.NotSame(t, guarded, haHTTPClient(0).Transport)
 }
 
@@ -215,7 +215,7 @@ func TestEverySender_URLCheckRefusesPoisonedURL(t *testing.T) {
 	// Sends are synchronous only at delay 0 with the queue idle; the
 	// control assertion depends on that.
 	drainQueue(t, haDelayQueue)
-	viper.Set(broadcastDelayKey, 0)
+	config.Set(broadcastDelayKey, 0)
 
 	game := models.Game{GameCode: "1", LeagueId: models.LeagueIdNHL}
 	senders := map[string]func(){

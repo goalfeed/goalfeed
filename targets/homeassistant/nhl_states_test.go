@@ -9,9 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"goalfeed/config"
 	"goalfeed/models"
-
-	"github.com/spf13/viper"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -216,8 +215,8 @@ func TestPublishTeamSensors_NonNHLHockeyGetsNoNewEntities(t *testing.T) {
 
 func TestPublishBaseline_NHLNewEntities(t *testing.T) {
 	got, _ := recordingHA(t)
-	viper.Set("watch.nhl", []string{"WPG"})
-	t.Cleanup(func() { viper.Set("watch.nhl", nil) })
+	config.Set("watch.nhl", []string{"WPG"})
+	t.Cleanup(func() { config.Set("watch.nhl", nil) })
 	PublishBaselineForMonitoredTeams()
 
 	assert.Equal(t, "idle", got["sensor.goalfeed_nhl_wpg_game"].State)
