@@ -1,0 +1,12 @@
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"1st Period","homeScore":2,"guestScore":1,"overtime":false,"shootout":false},"periodScores":[],"officials":[]}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"1st Period","homeScore":3,"guestScore":1,"overtime":false,"shootout":false}}
+ERROR
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"2nd Period","homeScore":"3","guestScore":"2","overtime":false,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"scheduled","statusText":"1st Period","homeScore":2,"guestScore":1,"overtime":false,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"2nd Period","homeScore":3,"guestScore":2,"overtime":false,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"2nd Period","homeScore":null,"guestScore":2,"overtime":false,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"3rd Period","homeScore":3,"guestScore":4,"overtime":false,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"3rd Period","homeScore":4,"guestScore":4,"overtime":false,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"Overtime","homeScore":4,"guestScore":4,"overtime":true,"shootout":false}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"inPlay","statusText":"Shootout","homeScore":4,"guestScore":4,"overtime":true,"shootout":true}}
+{"tournamentId":781,"number":3,"homeTeamCode":"CAN","guestTeamCode":"SUI","state":{"status":"completed","statusText":"Final (SO)","homeScore":5,"guestScore":4,"overtime":true,"shootout":true}}

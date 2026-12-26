@@ -614,7 +614,7 @@ func getGamesByDate(c *gin.Context) {
 		case models.LeagueIdCFL:
 			leagueService = cflServices.CFLService{Client: cflClients.CFLApiClient{}}
 		case models.LeagueIdIIHF:
-			leagueService = iihfServices.IIHFService{}
+			leagueService = iihfServices.Default()
 		case models.LeagueIdNFL:
 			leagueService = nflServices.NFLService{Client: nflClients.NFLAPIClient{}}
 		default:
@@ -709,7 +709,7 @@ func getUpcomingGames(c *gin.Context) {
 		case models.LeagueIdCFL:
 			leagueService = cflServices.CFLService{Client: cflClients.CFLApiClient{}}
 		case models.LeagueIdIIHF:
-			leagueService = iihfServices.IIHFService{}
+			leagueService = iihfServices.Default()
 		case models.LeagueIdNFL:
 			leagueService = nflServices.NFLService{Client: nflClients.NFLAPIClient{}}
 		default:
@@ -778,6 +778,7 @@ func getLeagues(c *gin.Context) {
 		{"leagueId": 2, "leagueName": "MLB", "teams": config.GetStringSlice("watch.mlb")},
 		{"leagueId": 5, "leagueName": "CFL", "teams": config.GetStringSlice("watch.cfl")},
 		{"leagueId": 6, "leagueName": "NFL", "teams": config.GetStringSlice("watch.nfl")},
+		{"leagueId": 4, "leagueName": "IIHF", "teams": config.GetStringSlice("watch.iihf")},
 		{"leagueId": 7, "leagueName": "Olympic Men's Hockey", "teams": config.GetStringSlice("watch.olympic_men")},
 		{"leagueId": 8, "leagueName": "Olympic Women's Hockey", "teams": config.GetStringSlice("watch.olympic_women")},
 	}
@@ -800,7 +801,7 @@ func getLeagues(c *gin.Context) {
 // @Router       /leagues [post]
 func updateLeagueConfig(c *gin.Context) {
 	var config struct {
-		LeagueId int      `json:"leagueId" example:"1"` // 1=NHL, 2=MLB, 5=CFL, 6=NFL, 7=Olympic Men's Hockey, 8=Olympic Women's Hockey
+		LeagueId int      `json:"leagueId" example:"1"` // 1=NHL, 2=MLB, 4=IIHF, 5=CFL, 6=NFL, 7=Olympic Men's Hockey, 8=Olympic Women's Hockey
 		Teams    []string `json:"teams" example:"TOR,MTL"`
 	}
 	if err := c.ShouldBindJSON(&config); err != nil {
@@ -820,6 +821,8 @@ func updateLeagueConfig(c *gin.Context) {
 		leagueKey = "watch.mlb"
 	case 5:
 		leagueKey = "watch.cfl"
+	case 4:
+		leagueKey = "watch.iihf"
 	case 6:
 		leagueKey = "watch.nfl"
 	case 7:
@@ -1208,6 +1211,17 @@ func getAllTeams(c *gin.Context) {
 					"logo":     "", // Empty logo - frontend will show team code as fallback
 				})
 			}
+		}
+	case models.LeagueIdIIHF:
+		// IIHF: the real teams of the configured tournaments (knockout
+		// placeholders such as "QF" are never offered).
+		for _, team := range iihfServices.Default().Teams() {
+			teams = append(teams, map[string]interface{}{
+				"code":     team.Code,
+				"name":     team.Name,
+				"location": "",
+				"logo":     "",
+			})
 		}
 	case models.LeagueIdOlympicMensHockey, models.LeagueIdOlympicWomensHockey:
 		// Olympic ice hockey: country codes (same list for men's and women's)

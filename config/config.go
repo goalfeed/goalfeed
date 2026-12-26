@@ -36,6 +36,8 @@ func init() {
 	viper.SetDefault("web.allow_config_writes", false)
 	// Seconds to hold back Home Assistant output to match a TV or stream.
 	viper.SetDefault("home_assistant.broadcast_delay_seconds", 0)
+	// IIHF game-center tournament ids to follow; 781 = World Juniors 2027.
+	viper.SetDefault("iihf.tournament_ids", []string{"781"})
 	if err := viper.ReadInConfig(); err != nil {
 		var notFound viper.ConfigFileNotFoundError
 		if errors.As(err, &notFound) {
@@ -59,7 +61,7 @@ func MissingConfigNotice() string {
 		return ""
 	}
 	for _, k := range []string{
-		"watch.nhl", "watch.mlb", "watch.cfl", "watch.nfl",
+		"watch.nhl", "watch.mlb", "watch.cfl", "watch.nfl", "watch.iihf",
 	} {
 		if len(viper.GetStringSlice(k)) > 0 {
 			return ""

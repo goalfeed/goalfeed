@@ -47,7 +47,7 @@ React web UI, and the Home Assistant add-on packaging in the companion
 
 Out of scope: the upstream sports-league APIs Goalfeed polls
 (`api-web.nhle.com`, `statsapi.mlb.com`, ESPN's site API, `cflscoreboard.cfl.ca`,
-`realtime.iihf.com`, `olympics.com`, and a third-party BetGenius widget feed
+`game-center-api.iihf.com`, `olympics.com`, and a third-party BetGenius widget feed
 used for CFL play detail). Goalfeed doesn't operate any of these; a
 vulnerability in one of them isn't a Goalfeed security issue, though a report
 of Goalfeed *misusing* one (leaking a credential to it, say) is.

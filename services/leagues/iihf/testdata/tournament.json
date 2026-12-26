@@ -1,0 +1,3 @@
+{"id":781,"title":"Example U20 Championship","shortTitle":"WM20","type":"WM20","gender":"M","season":2027,"startDate":"2026-12-26","endDate":"2027-01-05","phase":"inPlay","teams":[
+{"code":"SWE","name":"Sweden","group":"A","groupOrder":1},{"code":"FIN","name":"Finland","group":"A","groupOrder":2},{"code":"USA","name":"United States","group":"A","groupOrder":3},{"code":"SVK","name":"Slovakia","group":"A","groupOrder":4},{"code":"GER","name":"Germany","group":"A","groupOrder":5},
+{"code":"CZE","name":"Czechia","group":"B","groupOrder":1},{"code":"CAN","name":"Canada","group":"B","groupOrder":2},{"code":"SUI","name":"Switzerland","group":"B","groupOrder":3},{"code":"LAT","name":"Latvia","group":"B","groupOrder":4},{"code":"NOR","name":"Norway","group":"B","groupOrder":5}]}

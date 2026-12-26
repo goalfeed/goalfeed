@@ -12,3 +12,11 @@ watch:
   cfl:
     - BC
     - OTT
+  # IIHF tournaments (World Juniors): three-letter country codes.
+  # iihf:
+  #   - CAN
+  #   - USA
+# Which IIHF tournaments to follow (IIHF game-center ids). Default: 781, the
+# 2027 World Junior Championship. Change it for the next tournament.
+# iihf:
+#   tournament_ids: ["781"]

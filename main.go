@@ -10,6 +10,7 @@ import (
 	"goalfeed/models"
 	"goalfeed/services/leagues"
 	"goalfeed/services/leagues/cfl"
+	"goalfeed/services/leagues/iihf"
 	"goalfeed/services/leagues/mlb"
 	"goalfeed/services/leagues/nfl"
 	"goalfeed/services/leagues/nhl"
@@ -140,6 +141,7 @@ func init() {
 	rootCmd.PersistentFlags().StringSlice("nhl", []string{}, "NHL teams to watch")
 	rootCmd.PersistentFlags().StringSlice("mlb", []string{}, "MLB teams to watch")
 	rootCmd.PersistentFlags().StringSlice("cfl", []string{}, "CFL teams to watch")
+	rootCmd.PersistentFlags().StringSlice("iihf", []string{}, "IIHF teams to watch (e.g. CAN,USA)")
 	rootCmd.PersistentFlags().Bool("test-goals", false, "Enable or disable sending test goals every minute")
 	rootCmd.PersistentFlags().Bool("web", false, "Start web interface mode")
 	rootCmd.PersistentFlags().String("web-port", "8080", "Port for web interface")
@@ -148,6 +150,7 @@ func init() {
 	viper.BindPFlag("watch.nhl", rootCmd.PersistentFlags().Lookup("nhl"))
 	viper.BindPFlag("watch.mlb", rootCmd.PersistentFlags().Lookup("mlb"))
 	viper.BindPFlag("watch.cfl", rootCmd.PersistentFlags().Lookup("cfl"))
+	viper.BindPFlag("watch.iihf", rootCmd.PersistentFlags().Lookup("iihf"))
 	viper.BindPFlag("test-goals", rootCmd.PersistentFlags().Lookup("test-goals"))
 	viper.BindPFlag("web", rootCmd.PersistentFlags().Lookup("web"))
 	viper.BindPFlag("web-port", rootCmd.PersistentFlags().Lookup("web-port"))
@@ -185,6 +188,10 @@ func initialize() {
 	leagueServices[models.LeagueIdMLB] = mlb.MLBService{Client: mlbClients.MLBApiClient{}}
 	leagueServices[models.LeagueIdCFL] = cfl.CFLService{Client: cflClients.CFLApiClient{}}
 	leagueServices[models.LeagueIdNFL] = nfl.NFLService{Client: nflClients.NFLAPIClient{}}
+	// IIHF (World Juniors etc.): one shared service so the poller and the web
+	// API share its HTTP cache and goal marks. Tournament ids come from
+	// iihf.tournament_ids (default: the 2027 World Juniors).
+	leagueServices[models.LeagueIdIIHF] = iihf.Default()
 	// OLYMPICS-DISABLED (standards pass v1.0.37): Olympic hockey support is
 	// implemented but not yet committed; re-enable by restoring the import and the
 	// service registration below. See CHANGELOG [Unreleased] -> Notes.
@@ -451,6 +458,7 @@ func publishSchedules() {
 		{models.LeagueIdMLB, "mlb"},
 		{models.LeagueIdCFL, "cfl"},
 		{models.LeagueIdNFL, "nfl"},
+		{models.LeagueIdIIHF, "iihf"},
 		{models.LeagueIdOlympicMensHockey, "olympic_men"},
 		{models.LeagueIdOlympicWomensHockey, "olympic_women"},
 	}

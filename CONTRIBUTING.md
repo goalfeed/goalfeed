@@ -144,7 +144,7 @@ involved one. Concretely, adding league `X` means:
 Find the upstream API first. Every league Goalfeed supports today
 (`api-web.nhle.com` for NHL, `statsapi.mlb.com` for MLB, ESPN's public site
 API for NFL, CFL's own scoreboard JSON plus a third-party BetGenius widget
-feed for play detail, `realtime.iihf.com` for IIHF) is an **unofficial,
+feed for play detail, `game-center-api.iihf.com` for IIHF) is an **unofficial,
 undocumented API** — the same one the league's own website or app calls, read
 by watching network requests, not a published/versioned public API. Expect to
 do the same reconnaissance for a new league, and expect it to be able to

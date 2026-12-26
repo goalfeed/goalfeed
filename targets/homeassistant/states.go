@@ -180,6 +180,8 @@ func leagueSlug(league models.League) string {
 		return "cfl"
 	case models.LeagueIdNFL:
 		return "nfl"
+	case models.LeagueIdIIHF:
+		return "iihf"
 	case models.LeagueIdOlympicMensHockey:
 		return "olympic_men"
 	case models.LeagueIdOlympicWomensHockey:
@@ -603,6 +605,7 @@ func PublishBaselineForMonitoredTeams() {
 		{models.LeagueIdMLB, "mlb"},
 		{models.LeagueIdCFL, "cfl"},
 		{models.LeagueIdNFL, "nfl"},
+		{models.LeagueIdIIHF, "iihf"},
 		{models.LeagueIdOlympicMensHockey, "olympic_men"},
 		{models.LeagueIdOlympicWomensHockey, "olympic_women"},
 	}

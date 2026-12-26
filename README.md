@@ -108,6 +108,7 @@ what `home_assistant.allow_remote_url` opts out of — see
 |---|---|---|
 | NHL | `api-web.nhle.com` (undocumented NHL Edge API) | Stable — polled and live |
 | MLB | `statsapi.mlb.com` (unofficial MLB Stats API) | Stable — polled and live |
+| IIHF | `game-center-api.iihf.com` (undocumented IIHF game-center API) | New — World Juniors 2027 (tournament 781); being verified against live games |
 
 CFL and NFL code exists in the repo but is **not listed as supported**. Live testing
 against real games on 2026-08-20 found that both leagues discover games correctly but
@@ -509,6 +510,8 @@ file somewhere else; Goalfeed always looks for `./config.yaml`.
 | `--nhl` | `watch.nhl` | `GOALFEED_WATCH_NHL` | string list | `[]` | NHL team codes to watch (e.g. `WPG`), or `*` for all teams |
 | `--mlb` | `watch.mlb` | `GOALFEED_WATCH_MLB` | string list | `[]` | MLB team codes to watch |
 | `--cfl` | `watch.cfl` | `GOALFEED_WATCH_CFL` | string list | `[]` | CFL team codes to watch |
+| `--iihf` | `watch.iihf` | `GOALFEED_WATCH_IIHF` | string list | `[]` | IIHF team codes to watch (e.g. `CAN`, `USA`), or `*` |
+| — | `iihf.tournament_ids` | `GOALFEED_IIHF_TOURNAMENT_IDS` | string list | `["781"]` | IIHF game-center tournament ids to follow. 781 is the 2027 World Junior Championship; a warning is logged once a listed tournament has ended |
 | — | `watch.nfl` | `GOALFEED_WATCH_NFL` | string list | `[]` | NFL team codes to watch — no CLI flag exists yet, use YAML or env |
 | — | `home_assistant.url` | `GOALFEED_HOME_ASSISTANT_URL` | string | `""` | Home Assistant base URL. Ignored (and auto-detected via Supervisor) when running as the HA add-on |
 | — | `home_assistant.access_token` | `GOALFEED_HOME_ASSISTANT_ACCESS_TOKEN` | string | `""` | Home Assistant long-lived access token |
@@ -547,6 +550,8 @@ watch:
     - BC
     - OTT
   # nfl also reads from here — no CLI flag for it yet
+  iihf:
+    - CAN
 ```
 
 Notes that bite people:

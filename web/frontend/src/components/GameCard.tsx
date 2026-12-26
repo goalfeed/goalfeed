@@ -52,6 +52,7 @@ const GameCard: React.FC<GameCardProps> = ({ game }) => {
     switch (leagueId) {
       case 1: return '🏒'; // NHL
       case 2: return '⚾'; // MLB
+      case 4: return '🏒'; // IIHF
       case 5: return '🏈'; // CFL
       case 6: return '🏈'; // NFL
       case 7: return '🏒'; // Olympic Men's Hockey
@@ -64,6 +65,7 @@ const GameCard: React.FC<GameCardProps> = ({ game }) => {
     switch (leagueId) {
       case 1: return 'NHL';
       case 2: return 'MLB';
+      case 4: return 'IIHF';
       case 5: return 'CFL';
       case 6: return 'NFL';
       case 7: return "Olympic Men's Hockey";

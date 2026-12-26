@@ -33,6 +33,19 @@ would serve no one. For the full per-tag record from that window, see
 
 ### Added
 
+- **IIHF World Juniors 2027.** IIHF goal events work again. The old
+  `realtime.iihf.com` feed is gone, and the IIHF league was never registered
+  for live polling, so no IIHF goal ever fired. GoalFeed now reads the IIHF
+  game-center API, follows the tournaments listed in `iihf.tournament_ids`
+  (default `781`, the 2027 World Junior Championship), and is set with
+  `watch.iihf` / `--iihf` / `GOALFEED_WATCH_IIHF` (e.g. `CAN`). Starting
+  mid-game fires nothing for goals already scored; a goal taken back fires
+  nothing, and neither does the score returning to a value already announced;
+  shootout goals are not announced. Knockout slots such as `QF` show as TBD
+  and cannot be watched. Polling is gentle: game data at most every 30 s
+  with conditional requests, the schedule every minute around live games and
+  up to every 10 minutes otherwise. Home Assistant sensors are
+  `sensor.goalfeed_iihf_<team>_...`.
 - **NHL team game stats in Home Assistant.** Each watched NHL team gets hits,
   faceoff wins and faceoff %, power play (`"1/3"`), PIM, blocked shots,
   giveaways and takeaways sensors, plus `on_power_play`, `empty_net` and
