@@ -5,11 +5,21 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/spf13/viper"
 )
 
+// mu guards the global viper instance. viper is not safe for concurrent use,
+// and Goalfeed reads config from many goroutines (pollers, Home Assistant
+// sends, the app log) while the web API can change it at runtime. Every
+// access to the global viper outside this package's init must go through the
+// helpers below. Nothing is called back while mu is held.
+var mu sync.RWMutex
+
 func init() {
+	mu.Lock()
+	defer mu.Unlock()
 	// Set the file name of the configurations file
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml") // Type of the config file
@@ -60,6 +70,8 @@ func MissingConfigNotice() string {
 	if !configMissing {
 		return ""
 	}
+	mu.RLock()
+	defer mu.RUnlock()
 	for _, k := range []string{
 		"watch.nhl", "watch.mlb", "watch.cfl", "watch.nfl", "watch.iihf",
 	} {
@@ -82,18 +94,100 @@ func MissingConfigNotice() string {
 
 // Get a configuration value as string
 func GetString(key string) string {
+	mu.RLock()
+	defer mu.RUnlock()
 	return viper.GetString(key)
 }
+
+// GetStringSlice returns a configuration value as a string slice.
 func GetStringSlice(key string) []string {
+	mu.RLock()
+	defer mu.RUnlock()
 	return viper.GetStringSlice(key)
 }
 
 // GetBool returns a configuration value as a bool.
 func GetBool(key string) bool {
+	mu.RLock()
+	defer mu.RUnlock()
 	return viper.GetBool(key)
 }
 
 // GetFloat64 returns a configuration value as a float64.
 func GetFloat64(key string) float64 {
+	mu.RLock()
+	defer mu.RUnlock()
 	return viper.GetFloat64(key)
+}
+
+// GetInt returns a configuration value as an int.
+func GetInt(key string) int {
+	mu.RLock()
+	defer mu.RUnlock()
+	return viper.GetInt(key)
+}
+
+// Set overrides a configuration value for the running process.
+func Set(key string, value interface{}) {
+	mu.Lock()
+	defer mu.Unlock()
+	viper.Set(key, value)
+}
+
+// SetAll overrides several configuration values at once, so no reader sees
+// some of them changed and others not (e.g. a Home Assistant URL with the
+// previous URL's token).
+func SetAll(values map[string]interface{}) {
+	mu.Lock()
+	defer mu.Unlock()
+	for k, v := range values {
+		viper.Set(k, v)
+	}
+}
+
+// WriteConfig persists the current configuration to the config file in use.
+func WriteConfig() error {
+	mu.Lock()
+	defer mu.Unlock()
+	return viper.WriteConfig()
+}
+
+// SetConfigFile sets the config file used by WriteConfig/ReadInConfig.
+func SetConfigFile(path string) {
+	mu.Lock()
+	defer mu.Unlock()
+	viper.SetConfigFile(path)
+}
+
+// ReadInConfig (re)reads the config file. Use SetConfigFile or
+// SetConfigNameAndPath first to choose which file.
+func ReadInConfig() error {
+	mu.Lock()
+	defer mu.Unlock()
+	return viper.ReadInConfig()
+}
+
+// SetConfigNameAndPath sets the config file name (without extension) and a
+// directory to search for it. Intended for tests.
+func SetConfigNameAndPath(name, path string) {
+	mu.Lock()
+	defer mu.Unlock()
+	viper.SetConfigName(name)
+	viper.AddConfigPath(path)
+}
+
+// EnableEnv turns on viper.AutomaticEnv with "." -> "_" key replacement.
+// Intended for tests.
+func EnableEnv() {
+	mu.Lock()
+	defer mu.Unlock()
+	viper.AutomaticEnv()
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+}
+
+// Reset clears all configuration (viper.Reset). Intended for tests.
+func Reset() {
+	mu.Lock()
+	defer mu.Unlock()
+	viper.Reset()
 }

@@ -23,6 +23,8 @@ var (
 	fileMu      sync.Mutex
 )
 
+// getLogFilePath must be called with fileMu held: logFilePath is written by
+// the Once below and by SetLogFilePathForTest.
 func getLogFilePath() string {
 	if logFilePath != "" {
 		return logFilePath
@@ -110,7 +112,9 @@ func AppendLogLine(level models.AppLogLevel, message, source string, fields map[
 
 // Query returns recent log entries with optional filtering
 func Query(leagueId int, teamCode string, since time.Time, limit int) []models.AppLogEntry {
+	fileMu.Lock()
 	path := getLogFilePath()
+	fileMu.Unlock()
 	f, err := os.Open(path)
 	if err != nil {
 		return []models.AppLogEntry{}

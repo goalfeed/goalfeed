@@ -52,7 +52,6 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
-	"github.com/spf13/viper"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
@@ -788,6 +787,13 @@ func getLeagues(c *gin.Context) {
 	})
 }
 
+// setConfig and writeConfig are the locked config helpers, named so they stay
+// reachable inside updateLeagueConfig, whose request body is called config.
+var (
+	setConfig   = config.Set
+	writeConfig = config.WriteConfig
+)
+
 // updateLeagueConfig godoc
 // @Summary      Update league configuration
 // @Description  Updates the list of monitored teams for a specific league
@@ -838,10 +844,10 @@ func updateLeagueConfig(c *gin.Context) {
 	}
 
 	// Update the viper configuration
-	viper.Set(leagueKey, config.Teams)
+	setConfig(leagueKey, config.Teams)
 
 	// Write the configuration to file
-	if err := viper.WriteConfig(); err != nil {
+	if err := writeConfig(); err != nil {
 		log.Printf("Failed to write config: %v", err)
 		c.JSON(http.StatusInternalServerError, ApiResponse{
 			Success: false,
@@ -1351,22 +1357,24 @@ func setHomeAssistantConfig(c *gin.Context) {
 		}
 	}
 
-	// Update viper values
+	// Update viper values (together, so no reader sees a half-applied change)
+	updates := map[string]interface{}{}
 	if trimmedURL != "" {
-		viper.Set("home_assistant.url", trimmedURL)
+		updates["home_assistant.url"] = trimmedURL
 	}
 	if body.ClearToken {
-		viper.Set("home_assistant.access_token", "")
+		updates["home_assistant.access_token"] = ""
 	} else if strings.TrimSpace(body.AccessToken) != "" {
-		viper.Set("home_assistant.access_token", body.AccessToken)
+		updates["home_assistant.access_token"] = body.AccessToken
 	}
+	config.SetAll(updates)
 
 	// Persisting to disk is opt-in: without it, a change made through this
 	// unauthenticated API applies only to the running process, and a restart
 	// reverts to whatever is on disk in config.yaml / the environment.
 	message := "Configuration updated"
 	if config.GetBool("web.allow_config_writes") {
-		if err := viper.WriteConfig(); err != nil {
+		if err := config.WriteConfig(); err != nil {
 			log.Printf("Failed to write config: %v", err)
 		}
 	} else {

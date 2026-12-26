@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/spf13/viper"
 
+	"goalfeed/config"
 	"goalfeed/models"
 	"goalfeed/targets/memoryStore"
 )
@@ -57,19 +57,19 @@ var downDistanceAt = regexp.MustCompile(`(?i)^(1st|2nd|3rd|4th)\s*&\s*(\d+)(?:\s
 
 // NewFastcastConfig creates a new FastcastConfig with default values
 func NewFastcastConfig() FastcastConfig {
-	baseMs := viper.GetInt("nfl.fastcast.reconnect_base_ms")
+	baseMs := config.GetInt("nfl.fastcast.reconnect_base_ms")
 	if baseMs <= 0 {
 		baseMs = 2000
 	}
-	maxMs := viper.GetInt("nfl.fastcast.reconnect_max_ms")
+	maxMs := config.GetInt("nfl.fastcast.reconnect_max_ms")
 	if maxMs <= 0 {
 		maxMs = 30000
 	}
-	pingIntervalSec := viper.GetInt("nfl.fastcast.ping_interval_sec")
+	pingIntervalSec := config.GetInt("nfl.fastcast.ping_interval_sec")
 	if pingIntervalSec <= 0 {
 		pingIntervalSec = 20
 	}
-	pongWaitSec := viper.GetInt("nfl.fastcast.pong_wait_sec")
+	pongWaitSec := config.GetInt("nfl.fastcast.pong_wait_sec")
 	if pongWaitSec <= 0 {
 		pongWaitSec = 60
 	}
@@ -129,7 +129,7 @@ func fetchFastcastHost() (*fastcastHost, error) {
 
 // StartNFLFastcast starts a background listener that updates NFL games using ESPN Fastcast
 func StartNFLFastcast() {
-	if !viper.GetBool("nfl.fastcast.enabled") {
+	if !config.GetBool("nfl.fastcast.enabled") {
 		return
 	}
 	go runNFLFastcast()

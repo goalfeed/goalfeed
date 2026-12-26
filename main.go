@@ -43,7 +43,7 @@ var rootCmd = &cobra.Command{
 			fmt.Fprintln(os.Stderr, notice)
 		}
 		initialize()
-		if viper.GetBool("web") {
+		if config.GetBool("web") {
 			runWebMode()
 		} else {
 			runTickers()
@@ -175,7 +175,7 @@ func runWebMode() {
 	logger.Info("Starting Goalfeed in web mode")
 
 	// Start the web server in a goroutine
-	go webApi.StartWebServer(viper.GetString("web-port"))
+	go webApi.StartWebServer(config.GetString("web-port"))
 
 	// Run the normal tickers
 	runTickers()
@@ -431,7 +431,7 @@ func leagueNameToWatchConfigKey(leagueName string) string {
 }
 
 func sendTestGoal() {
-	if !viper.GetBool("test-goals") {
+	if !config.GetBool("test-goals") {
 		logger.Info("Test goals are disabled. Skipping sending test goal.")
 		return
 	}
