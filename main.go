@@ -164,7 +164,7 @@ func init() {
 	viper.BindPFlag("watch.nhl", rootCmd.PersistentFlags().Lookup("nhl"))
 	viper.BindPFlag("watch.mlb", rootCmd.PersistentFlags().Lookup("mlb"))
 	viper.BindPFlag("watch.cfl", rootCmd.PersistentFlags().Lookup("cfl"))
-	viper.BindPFlag("watch.iihf", rootCmd.PersistentFlags().Lookup("iihf"))
+	_ = viper.BindPFlag("watch.iihf", rootCmd.PersistentFlags().Lookup("iihf"))
 	viper.BindPFlag("test-goals", rootCmd.PersistentFlags().Lookup("test-goals"))
 	viper.BindPFlag("web", rootCmd.PersistentFlags().Lookup("web"))
 	viper.BindPFlag("web-port", rootCmd.PersistentFlags().Lookup("web-port"))

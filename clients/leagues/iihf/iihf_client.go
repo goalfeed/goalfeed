@@ -153,7 +153,7 @@ func (c *IIHFApiClient) do(url, etag string) (body []byte, notModified bool, new
 	if err != nil {
 		return nil, false, "", fmt.Errorf("iihf: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusNotModified && etag != "":
 		return nil, true, etag, nil

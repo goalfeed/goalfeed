@@ -442,7 +442,7 @@ func TestReplay(t *testing.T) {
 	g := activeGame(t, s)
 	file, err := os.Open("testdata/replay_game3.jsonl")
 	require.NoError(t, err)
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	sc := bufio.NewScanner(file)
 	var goals []string
 	for sc.Scan() {
