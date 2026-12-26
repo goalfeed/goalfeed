@@ -109,11 +109,29 @@ jobs:
           VERSION="${TAG#v}"  # Remove the 'v' prefix for config.yaml
           echo "version_config=\"$VERSION\"" >> $GITHUB_OUTPUT  # Wrap in double quotes for config.yaml
           echo "version_docker=$TAG" >> $GITHUB_OUTPUT  # Keep 'v' prefix for Dockerfile
+
+          # sha256 of the linux archives the add-on image downloads, from this
+          # release's checksums.txt. Stop before any PR if one is missing.
+          CHECKSUMS="goalfeed_${VERSION}_checksums.txt"
+          curl -fsSL --retry 5 --retry-delay 10 -o "$CHECKSUMS" \
+            "https://github.com/goalfeed/goalfeed/releases/download/${TAG}/${CHECKSUMS}"
+          for ARCH in amd64 arm64; do
+            SUM=$(awk -v f="goalfeed_${VERSION}_linux_${ARCH}.tar.gz" '$2 == f {print $1}' "$CHECKSUMS")
+            case "$SUM" in
+              *[!0-9a-f]*|"") echo "::error::No valid sha256 for linux_${ARCH} in ${CHECKSUMS}"; exit 1 ;;
+            esac
+            if [ "${#SUM}" -ne 64 ]; then
+              echo "::error::No valid sha256 for linux_${ARCH} in ${CHECKSUMS}"; exit 1
+            fi
+            echo "sha256_${ARCH}=$SUM" >> "$GITHUB_OUTPUT"
+          done
         shell: bash
 
       - name: Update target repository and create PR
         env:
           GH_TOKEN: ${{ secrets.HASSIO_REPO_PR_TOKEN }}
+          SHA256_AMD64: ${{ steps.extract-version.outputs.sha256_amd64 }}
+          SHA256_ARM64: ${{ steps.extract-version.outputs.sha256_arm64 }}
         run: |
           # Setup git config
           git config --global user.name "GitHub Actions"
@@ -180,6 +198,19 @@ jobs:
           
           if [ -f "Dockerfile" ]; then
             sed -i "s/ARG GOALFEED_VERSION=.*/ARG GOALFEED_VERSION=$VERSION_DOCKER/" Dockerfile
+            # The image checks the archive against these pinned hashes.
+            if grep -q '^ARG GOALFEED_SHA256_AMD64=' Dockerfile; then
+              sed -i "s/^ARG GOALFEED_SHA256_AMD64=.*/ARG GOALFEED_SHA256_AMD64=$SHA256_AMD64/" Dockerfile
+              sed -i "s/^ARG GOALFEED_SHA256_ARM64=.*/ARG GOALFEED_SHA256_ARM64=$SHA256_ARM64/" Dockerfile
+              if ! grep -qx "ARG GOALFEED_SHA256_AMD64=$SHA256_AMD64" Dockerfile || \
+                 ! grep -qx "ARG GOALFEED_SHA256_ARM64=$SHA256_ARM64" Dockerfile; then
+                echo "::error::Could not write both archive sha256 values to the Dockerfile"
+                exit 1
+              fi
+              echo "Pinned sha256: amd64 $SHA256_AMD64, arm64 $SHA256_ARM64"
+            else
+              echo "::warning::Dockerfile has no GOALFEED_SHA256_* ARGs; archive hashes not pinned"
+            fi
             echo "Updated Dockerfile"
             FILES_UPDATED=1
           else
@@ -212,4 +243,4 @@ jobs:
           git push origin "$BRANCH_NAME"
           
           # Create PR using GH CLI with the token directly
-          gh pr create --base main --head "$BRANCH_NAME" --title "Update to version $VERSION_CONFIG" --body "This PR updates the version to $VERSION_CONFIG." --repo goalfeed/hassio-goalfeed-repository
+          gh pr create --base main --head "$BRANCH_NAME" --title "Update to version $VERSION_CONFIG" --body "This PR updates the version to $VERSION_CONFIG. Archive sha256 (from goalfeed_${VERSION_CONFIG}_checksums.txt): linux_amd64 $SHA256_AMD64, linux_arm64 $SHA256_ARM64." --repo goalfeed/hassio-goalfeed-repository
